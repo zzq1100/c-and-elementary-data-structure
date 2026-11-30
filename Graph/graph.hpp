@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <queue>
 #include <string>
+#include <functional>
+#include <iomanip>
 #include "UnionFindSet.hpp"
 
 using namespace std;
@@ -72,6 +74,10 @@ namespace matrix
         void BFS(const V &startVertex)
         {
             int startIndex = GetVertexIndex(startVertex);
+            if (startIndex == -1)
+            {
+                throw invalid_argument("不存在的顶点");
+            }
 
             std::vector<bool> visited(_vertexs.size(), false);
             std::queue<int> queue;
@@ -98,7 +104,7 @@ namespace matrix
             }
         }
 
-        void DFSUtil(int vertexIndex, std::vector<bool> &visited)
+        void _DFS(int vertexIndex, std::vector<bool> &visited)
         {
             visited[vertexIndex] = true;
             std::cout << vertexIndex << ":" << _vertexs[vertexIndex] << std::endl;
@@ -108,7 +114,7 @@ namespace matrix
             {
                 if (_matrix[vertexIndex][i] != MAX_W && !visited[i])
                 {
-                    DFSUtil(i, visited);
+                    _DFS(i, visited);
                 }
             }
         }
@@ -116,9 +122,13 @@ namespace matrix
         void DFS(const V &startVertex)
         {
             int startIndex = GetVertexIndex(startVertex);
+            if (startIndex == -1)
+            {
+                throw invalid_argument("不存在的顶点");
+            }
 
             std::vector<bool> visited(_vertexs.size(), false);
-            DFSUtil(startIndex, visited);
+            _DFS(startIndex, visited);
         }
 
         struct Edge
@@ -130,11 +140,36 @@ namespace matrix
                 : _srcIndex(src), _dstIndex(dst), _w(w)
             {
             }
-            bool operator>(const Edge &e1, const Edge &e2)
+            bool operator>(const Edge &e) const
             {
-                return e1._w > e2._w;
+                return _w > e._w;
             }
         };
+
+        void Print() const
+        {
+            // 行列均按顶点下标排列，MAX_W 表示没有边。
+            for (size_t i = 0; i < _vertexs.size(); ++i)
+            {
+                cout << i << ":" << _vertexs[i] << " ";
+            }
+            cout << endl;
+            for (size_t i = 0; i < _matrix.size(); ++i)
+            {
+                for (size_t j = 0; j < _matrix[i].size(); ++j)
+                {
+                    if (_matrix[i][j] == MAX_W)
+                    {
+                        cout << setw(6) << "-";
+                    }
+                    else
+                    {
+                        cout << setw(6) << _matrix[i][j];
+                    }
+                }
+                cout << endl;
+            }
+        }
 
         W Kruskal(Self &minTree)
         {
@@ -198,6 +233,7 @@ namespace LinkTable
     class Graph
     {
         typedef LinkEdge<W> Edge;
+        typedef Graph<V, W, Direction> Self;
 
     public:
         Graph(const V *vertexs, size_t n)
@@ -210,6 +246,25 @@ namespace LinkTable
             }
             _linkTable.resize(n, nullptr);
         }
+
+        ~Graph()
+        {
+            // 每条无向边保存了两个独立结点，分别沿链表释放。
+            for (size_t i = 0; i < _linkTable.size(); ++i)
+            {
+                Edge *cur = _linkTable[i];
+                while (cur)
+                {
+                    Edge *next = cur->_next;
+                    delete cur;
+                    cur = next;
+                }
+            }
+        }
+
+        // 链表拥有动态结点，禁止默认浅拷贝造成重复释放。
+        Graph(const Self &) = delete;
+        Self &operator=(const Self &) = delete;
 
         size_t GetVertexIndex(const V &v)
         {
@@ -243,6 +298,44 @@ namespace LinkTable
                 ds_edge->_next = _linkTable[dstindex];
                 _linkTable[dstindex] = ds_edge;
             }
+        }
+
+        void Print() const
+        {
+            for (size_t i = 0; i < _vertexs.size(); ++i)
+            {
+                cout << i << ":" << _vertexs[i];
+                const Edge *cur = _linkTable[i];
+                while (cur)
+                {
+                    cout << " -> " << _vertexs[cur->_dstIndex];
+                    cur = cur->_next;
+                }
+                cout << " -> NULL" << endl;
+            }
+        }
+
+        void _DFS(int vertexIndex, vector<bool> &visited)
+        {
+            visited[vertexIndex] = true;
+            cout << vertexIndex << ":" << _vertexs[vertexIndex] << endl;
+
+            Edge *cur = _linkTable[vertexIndex];
+            while (cur)
+            {
+                if (!visited[cur->_dstIndex])
+                {
+                    _DFS(cur->_dstIndex, visited);
+                }
+                cur = cur->_next;
+            }
+        }
+
+        void DFS(const V &startVertex)
+        {
+            size_t startIndex = GetVertexIndex(startVertex);
+            vector<bool> visited(_vertexs.size(), false);
+            _DFS(static_cast<int>(startIndex), visited);
         }
 
     private:
